@@ -1,0 +1,42 @@
+# Rede monitorada e regras de cada prefixo.
+#
+# Exemplo com dados públicos: o bloco 177.67.80.0/22 do AS53013, que é anunciado na internet como /22,
+# dois /23 e quatro /24. A internet normalmente não aceita anúncio IPv4 menor que /24, então esses 7
+# prefixos cobrem todas as formas de alguém anunciar um pedaço do /22.
+#
+# Para monitorar outra rede, troque os prefixos, as origens e os vizinhos e rode
+# "docker compose up -d --build" (o arquivo vai dentro da imagem).
+
+# Vizinhos permitidos de cada origem: o AS que aparece logo antes da origem no AS-path
+# (de quem a origem recebe trânsito ou com quem faz peering). Lista montada a partir do
+# Looking Glass do RIPEstat em 18/12/2026.
+origens:
+  53013:
+    vizinhos_permitidos: [52468, 14840, 16735, 6057, 53046]
+  268581:
+    vizinhos_permitidos: [53013, 52468]
+
+# min_peers: abaixo disso é perda de visibilidade. O /22 e os /23 são vistos por cerca de 330 peers
+# do RIS; os /24, por cerca de 10 (é o normal desta rede).
+prefixos:
+  - prefixo: 177.67.80.0/22
+    min_peers: 200
+    origens_permitidas: [53013]
+  - prefixo: 177.67.80.0/23
+    min_peers: 200
+    origens_permitidas: [53013]
+  - prefixo: 177.67.82.0/23
+    min_peers: 200
+    origens_permitidas: [53013]
+  - prefixo: 177.67.80.0/24
+    min_peers: 5
+    origens_permitidas: [53013, 268581]
+  - prefixo: 177.67.81.0/24
+    min_peers: 5
+    origens_permitidas: [53013, 268581]
+  - prefixo: 177.67.82.0/24
+    min_peers: 5
+    origens_permitidas: [53013, 268581]
+  - prefixo: 177.67.83.0/24
+    min_peers: 5
+    origens_permitidas: [53013, 268581]

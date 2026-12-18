@@ -1,0 +1,70 @@
+# Monitor de rotas BGP com Prefect 3.7.6.
+#   postgres        banco do Prefect (prefect) e banco do monitor (monitor_bgp, criado por sql/init.sql)
+#   prefect-server  API, interface (http://localhost:4200) e agendamento
+#   deploy          roda uma vez a cada "up": cria o work pool, registra os deployments e as Variables
+#   worker          executa os flows; o código está dentro da imagem (Dockerfile)
+#
+# Subir:  docker compose up -d
+name: monitor-bgp
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-monitor}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-monitor123}
+      POSTGRES_DB: prefect
+    volumes:
+      - postgres_dados:/var/lib/postgresql/data
+      - ./sql/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $${POSTGRES_USER} -d monitor_bgp"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  prefect-server:
+    image: prefecthq/prefect:3.7.6-python3.12
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PREFECT_API_DATABASE_CONNECTION_URL: postgresql+asyncpg://${POSTGRES_USER:-monitor}:${POSTGRES_PASSWORD:-monitor123}@postgres:5432/prefect
+      PREFECT_SERVER_API_HOST: "0.0.0.0"
+      PREFECT_UI_API_URL: "http://localhost:4200/api"
+    command: prefect server start --host 0.0.0.0
+    ports:
+      - "4200:4200"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:4200/api/health')"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+
+  deploy:
+    build: .
+    image: monitor-bgp:1.0
+    restart: "no"
+    depends_on:
+      prefect-server:
+        condition: service_healthy
+    environment:
+      PREFECT_API_URL: http://prefect-server:4200/api
+    command: >
+      bash -c "prefect work-pool create monitor-bgp --type process --overwrite && python deploy.py"
+
+  worker:
+    image: monitor-bgp:1.0     # a mesma imagem, montada pelo serviço deploy
+    restart: unless-stopped
+    depends_on:
+      deploy:
+        condition: service_completed_successfully
+    environment:
+      PREFECT_API_URL: http://prefect-server:4200/api
+      DADOS_DB_URL: postgresql://${POSTGRES_USER:-monitor}:${POSTGRES_PASSWORD:-monitor123}@postgres:5432/monitor_bgp
+
+volumes:
+  postgres_dados:
