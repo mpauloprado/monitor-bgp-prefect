@@ -7,7 +7,7 @@ desconhecido). O alerta já sai com a causa: qual prefixo, quantas redes estão 
 
 Trabalho final da disciplina Orquestração de Workflows, da pós-graduação em Engenharia de IA e MLOps da PUC Minas.
 
-**Vídeo de apresentação:** LINK_DO_VIDEO (YouTube, não listado: abre direto pelo link, sem login).
+**Vídeo de apresentação:** Link do video 
 
 ## Contexto: o que é BGP
 
