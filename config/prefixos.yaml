@@ -1,15 +1,11 @@
 # Rede monitorada e regras de negócio do monitor.
 #
-# Quem usa o monitor preenche este arquivo com o que a própria rede deveria mostrar para a internet:
-# o número do seu AS, os vizinhos com quem tem contrato (operadoras de trânsito e acordos de peering)
-# e os prefixos que anuncia. Esses anúncios mudam com o tempo (um /24 novo para engenharia de tráfego,
-# um link novo com outra operadora). Quando mudarem, atualize o arquivo e rode
+# Entra aqui o que a rede anuncia para a internet: o AS de origem, os vizinhos com contrato (trânsito e
+# peering) e cada prefixo anunciado. Quando os anúncios mudarem, atualize o arquivo e rode
 # "docker compose up -d --build" (o arquivo vai dentro da imagem).
 #
-# Exemplo com dados públicos: o bloco 131.108.184.0/22 do AS22381, anunciado na internet como /22,
-# dois /23 e quatro /24. Como as operadoras normalmente não aceitam anúncio IPv4 menor que /24, esses
-# 7 prefixos cobrem qualquer pedaço do bloco. Sem acesso aos contratos dessa rede, os vizinhos abaixo
-# são os que aparecem nos caminhos reais em dezembro de 2026.
+# Exemplo com dados públicos do AS22381 (dezembro de 2026): o bloco 131.108.184.0/22, anunciado como /22,
+# dois /23 e quatro /24. Os vizinhos são os que aparecem nos caminhos reais.
 
 # De quanto em quanto tempo verificar, em minutos. Precisa dividir 60 (1, 5, 10, 15, 30...).
 intervalo_minutos: 15
@@ -20,9 +16,7 @@ asn: 22381
 # Vizinhos permitidos: o AS que pode aparecer logo antes da origem no AS-path.
 vizinhos_permitidos: [37468, 28329, 3356, 12956, 6762, 262589, 52925, 22356, 262427, 264479]
 
-# min_peers: abaixo disso é perda de visibilidade. Hoje cada prefixo é visto por cerca de 350 peers do RIS.
-# Um prefixo que a rede não anuncia também pode entrar aqui, com min_peers: 0. Ele não gera perda de
-# visibilidade, mas qualquer anúncio dele com outra origem vira rota suspeita.
+# min_peers: abaixo disso é perda de visibilidade. Hoje cada prefixo é visto por cerca de 340 a 350 peers do RIS.
 prefixos:
   - prefixo: 131.108.184.0/22
     min_peers: 200

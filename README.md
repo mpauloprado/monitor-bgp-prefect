@@ -57,10 +57,9 @@ Todo dia às 07:00 sai também um resumo das últimas 24 horas, como complemento
 
 ## O que é verificado
 
-A rede de exemplo é o bloco `131.108.184.0/22` do AS22381, que aparece na internet como /22, dois /23 e quatro /24
-(dados públicos). Como as operadoras normalmente não aceitam anúncio IPv4 menor que /24, consultar esses 7 prefixos
-cobre qualquer pedaço do bloco, inclusive o sequestro por prefixo mais específico. Os anúncios de uma rede mudam com
-o tempo, então a lista fica num arquivo de configuração.
+A rede de exemplo é o bloco `131.108.184.0/22` do AS22381 (dados públicos), anunciado na internet como /22, dois /23
+e quatro /24. O monitor vigia o que a rede anuncia: cada prefixo anunciado entra na lista com um mínimo de peers.
+Os anúncios mudam com o tempo, então a lista fica num arquivo de configuração.
 
 O arquivo [config/prefixos.yaml](config/prefixos.yaml) guarda as regras de negócio da rede: o ASN dono dos
 prefixos, os vizinhos com quem ele tem contrato e o mínimo de peers de cada prefixo.
@@ -71,12 +70,10 @@ prefixos, os vizinhos com quem ele tem contrato e o mínimo de peers de cada pre
 | A origem (último AS do AS-path) precisa ser o AS da rede | `ROTA_SUSPEITA` |
 | O AS logo antes da origem precisa estar na lista de vizinhos permitidos | `ROTA_SUSPEITA` |
 
-Com a rede normal, as runs só registram as leituras e nenhum evento é aberto. Quando alguma regra falha, o evento
-abre na mesma run em que o problema apareceu, sem esperar confirmação de leituras seguintes. Enquanto o problema
-continua, as próximas runs não abrem outro evento: o mesmo evento fica `ABERTO` até o prefixo voltar ao normal e
-então passa para `RESOLVIDO`, com início, fim e duração. Cada run mostra a situação atual de todos os prefixos, com ou
-sem evento novo. Para ver um evento sem esperar um problema real, use as simulações descritas em
-[Testar incidentes, retry e idempotência](#testar-incidentes-retry-e-idempotência).
+Com a rede normal, as runs só gravam as leituras e nenhum evento é aberto. Se uma regra falhar, a run abre um evento
+`ABERTO`. Enquanto o problema continua, as runs seguintes não abrem outro: o evento passa para `RESOLVIDO` quando o
+prefixo volta ao normal, com início, fim e duração. Para ver um evento sem esperar um problema real, use as simulações
+descritas em [Testar incidentes, retry e idempotência](#testar-incidentes-retry-e-idempotência).
 
 ## Arquitetura
 
@@ -264,7 +261,12 @@ Sem o `-c "..."`, o `psql` abre em modo interativo; para sair, digite `\q`.
 
 **Looking Glass, um prefixo por consulta.** O Looking Glass do RIPEstat responde com menos de um minuto de atraso,
 mas só pelo prefixo exato. Consultar o /22 não traz os /23 e /24. Outra consulta da API lista os mais específicos, mas
-com horas de atraso. Por isso o pipeline consulta os 7 prefixos que formam o /22.
+com horas de atraso. Por isso o pipeline consulta cada um dos 7 prefixos anunciados.
+
+**Só o que é anunciado.** A lista de prefixos é a mesma que a rede anuncia e cadastra no RPKI: um ROA para cada
+prefixo anunciado, sem `maxLength` folgado, como recomenda a RFC 9319. Prefixo que não é anunciado não entra, porque
+não tem visibilidade para medir. Se alguém anunciar um pedaço do bloco que a rede não usa, quem barra é o ROA, que
+torna esse anúncio inválido nos roteadores que validam RPKI.
 
 **Intervalo: 15 minutos por padrão, 1 minuto no mínimo.** Em monitoramento, quanto antes o alerta sair, melhor. Os 15
 minutos são para rodar a demonstração sem nenhum cadastro: são 7 consultas por janela, 672 por dia. O RIPEstat não tem
@@ -281,8 +283,8 @@ agendada para 10:15 grava na janela 10:15, mesmo que execute atrasada ou seja te
 para o mesmo prefixo e tipo. Rodar de novo não duplica nada. O resumo segue a mesma ideia: o fim do período é o
 horário agendado da run.
 
-**Só mudança de estado vira evento.** O alerta sai na primeira leitura com problema, e as leituras seguintes não
-repetem o mesmo alerta. O evento resolvido já traz a duração do problema, que é o que o NOC precisa para o histórico e
+**Só mudança de estado vira evento.** O evento abre na run que encontrou o problema, e as runs seguintes não repetem
+o mesmo alerta. O evento resolvido já traz a duração do problema, que é o que o NOC precisa para o histórico e
 o SLA.
 
 **Falha da API não é alerta.** A consulta tem 3 novas tentativas, com 20 segundos entre elas. Se ainda assim falhar, a
@@ -290,7 +292,7 @@ leitura é gravada como `SEM_LEITURA`, a run termina em Failed e nenhum evento �
 falso alerta de perda de visibilidade. O resumo mostra as janelas sem leitura separadas da disponibilidade.
 
 **Mínimo de peers por prefixo.** Cada prefixo tem o seu mínimo, porque numa rede real um /24 pode ser visto por bem
-menos redes que o bloco maior. No exemplo, os 7 prefixos são vistos por cerca de 350 peers, e o mínimo é 200.
+menos redes que o bloco maior. No exemplo, os 7 prefixos são vistos por cerca de 340 a 350 peers, e o mínimo é 200.
 
 **Vizinho da origem.** Pega a origem forjada sem consulta extra, porque o AS-path já vem na resposta. A lista de
 vizinhos vem dos contratos da rede com as operadoras. Um vizinho novo e legítimo gera alerta até alguém atualizar a

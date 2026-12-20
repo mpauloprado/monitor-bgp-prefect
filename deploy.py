@@ -14,8 +14,6 @@ if __name__ == "__main__":
     codigo = str(Path(__file__).parent)          # /opt/monitor-bgp, dentro da imagem
     intervalo = carregar_config()["intervalo_minutos"]
 
-    # O cron="..." direto no .deploy() usa UTC. Com Cron(..., timezone=...) o agendamento fica no horário de
-    # Brasília. O slug é o nome do agendamento que a interface mostra no deployment, já com o timezone.
     flow.from_source(source=codigo, entrypoint="flows/verificar.py:verificar_prefixos").deploy(
         name="agendado",
         work_pool_name="monitor-bgp",
