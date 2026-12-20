@@ -1,42 +1,40 @@
-# Rede monitorada e regras de cada prefixo.
+# Rede monitorada e regras de negócio do monitor.
 #
-# Exemplo com dados públicos: o bloco 177.67.80.0/22 do AS53013, que é anunciado na internet como /22,
-# dois /23 e quatro /24. A internet normalmente não aceita anúncio IPv4 menor que /24, então esses 7
-# prefixos cobrem todas as formas de alguém anunciar um pedaço do /22.
-#
-# Para monitorar outra rede, troque os prefixos, as origens e os vizinhos e rode
+# Quem usa o monitor preenche este arquivo com o que a própria rede deveria mostrar para a internet:
+# o número do seu AS, os vizinhos com quem tem contrato (operadoras de trânsito e acordos de peering)
+# e os prefixos que anuncia. Esses anúncios mudam com o tempo (um /24 novo para engenharia de tráfego,
+# um link novo com outra operadora). Quando mudarem, atualize o arquivo e rode
 # "docker compose up -d --build" (o arquivo vai dentro da imagem).
+#
+# Exemplo com dados públicos: o bloco 131.108.184.0/22 do AS22381, anunciado na internet como /22,
+# dois /23 e quatro /24. Como as operadoras normalmente não aceitam anúncio IPv4 menor que /24, esses
+# 7 prefixos cobrem qualquer pedaço do bloco. Sem acesso aos contratos dessa rede, os vizinhos abaixo
+# são os que aparecem nos caminhos reais em dezembro de 2026.
 
-# Vizinhos permitidos de cada origem: o AS que aparece logo antes da origem no AS-path
-# (de quem a origem recebe trânsito ou com quem faz peering). Lista montada a partir do
-# Looking Glass do RIPEstat em 18/12/2026.
-origens:
-  53013:
-    vizinhos_permitidos: [52468, 14840, 16735, 6057, 53046]
-  268581:
-    vizinhos_permitidos: [53013, 52468]
+# De quanto em quanto tempo verificar, em minutos. Precisa dividir 60 (1, 5, 10, 15, 30...).
+intervalo_minutos: 15
 
-# min_peers: abaixo disso é perda de visibilidade. O /22 e os /23 são vistos por cerca de 330 peers
-# do RIS; os /24, por cerca de 10 (é o normal desta rede).
+# O AS dono dos prefixos. Ele tem que ser a origem da rota (o último AS do AS-path).
+asn: 22381
+
+# Vizinhos permitidos: o AS que pode aparecer logo antes da origem no AS-path.
+vizinhos_permitidos: [37468, 28329, 3356, 12956, 6762, 262589, 52925, 22356, 262427, 264479]
+
+# min_peers: abaixo disso é perda de visibilidade. Hoje cada prefixo é visto por cerca de 350 peers do RIS.
+# Um prefixo que a rede não anuncia também pode entrar aqui, com min_peers: 0. Ele não gera perda de
+# visibilidade, mas qualquer anúncio dele com outra origem vira rota suspeita.
 prefixos:
-  - prefixo: 177.67.80.0/22
+  - prefixo: 131.108.184.0/22
     min_peers: 200
-    origens_permitidas: [53013]
-  - prefixo: 177.67.80.0/23
+  - prefixo: 131.108.184.0/23
     min_peers: 200
-    origens_permitidas: [53013]
-  - prefixo: 177.67.82.0/23
+  - prefixo: 131.108.186.0/23
     min_peers: 200
-    origens_permitidas: [53013]
-  - prefixo: 177.67.80.0/24
-    min_peers: 5
-    origens_permitidas: [53013, 268581]
-  - prefixo: 177.67.81.0/24
-    min_peers: 5
-    origens_permitidas: [53013, 268581]
-  - prefixo: 177.67.82.0/24
-    min_peers: 5
-    origens_permitidas: [53013, 268581]
-  - prefixo: 177.67.83.0/24
-    min_peers: 5
-    origens_permitidas: [53013, 268581]
+  - prefixo: 131.108.184.0/24
+    min_peers: 200
+  - prefixo: 131.108.185.0/24
+    min_peers: 200
+  - prefixo: 131.108.186.0/24
+    min_peers: 200
+  - prefixo: 131.108.187.0/24
+    min_peers: 200

@@ -1,7 +1,7 @@
 # Monitor de rotas BGP com Prefect 3.7.6.
 #   postgres        banco do Prefect (prefect) e banco do monitor (monitor_bgp, criado por sql/init.sql)
 #   prefect-server  API, interface (http://localhost:4200) e agendamento
-#   deploy          roda uma vez a cada "up": cria o work pool, registra os deployments e as Variables
+#   deploy          roda uma vez a cada "up": monta a imagem, cria o work pool, registra os deployments e as Variables
 #   worker          executa os flows; o código está dentro da imagem (Dockerfile)
 #
 # Subir:  docker compose up -d
@@ -15,6 +15,7 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-monitor}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-monitor123}
       POSTGRES_DB: prefect
+      PGTZ: America/Sao_Paulo   # só para o psql dentro do container mostrar horários de Brasília
     volumes:
       - postgres_dados:/var/lib/postgresql/data
       - ./sql/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
@@ -47,6 +48,7 @@ services:
   deploy:
     build: .
     image: monitor-bgp:1.0
+    pull_policy: build         # monta a imagem localmente, sem procurar no Docker Hub
     restart: "no"
     depends_on:
       prefect-server:
@@ -58,6 +60,7 @@ services:
 
   worker:
     image: monitor-bgp:1.0     # a mesma imagem, montada pelo serviço deploy
+    pull_policy: never         # a imagem é local: não tentar baixar do Docker Hub
     restart: unless-stopped
     depends_on:
       deploy:

@@ -12,15 +12,18 @@ def conectar():
 
 def gravar_leitura(conexao, janela: datetime, run_id: str, leitura: dict):
     # Chave (janela, prefixo): rodar de novo a mesma janela atualiza a linha em vez de duplicar.
+    # Uma falha da API (SEM_LEITURA) não apaga uma leitura boa que já exista na mesma janela.
     conexao.execute(
-        """INSERT INTO leituras (janela, prefixo, peers, origens, visivel, rota_suspeita, motivo, simulado, flow_run_id)
-           VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
+        """INSERT INTO leituras (janela, prefixo, situacao, peers, origens, vizinhos, motivo, tentativas,
+                                 simulado, flow_run_id)
+           VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
            ON CONFLICT (janela, prefixo) DO UPDATE SET
-               peers = EXCLUDED.peers, origens = EXCLUDED.origens, visivel = EXCLUDED.visivel,
-               rota_suspeita = EXCLUDED.rota_suspeita, motivo = EXCLUDED.motivo, simulado = EXCLUDED.simulado,
-               flow_run_id = EXCLUDED.flow_run_id, lido_em = now()""",
-        (janela, leitura["prefixo"], leitura["peers"], leitura["origens"], leitura["visivel"],
-         leitura["rota_suspeita"], leitura["motivo"], leitura["simulado"], run_id),
+               situacao = EXCLUDED.situacao, peers = EXCLUDED.peers, origens = EXCLUDED.origens,
+               vizinhos = EXCLUDED.vizinhos, motivo = EXCLUDED.motivo, tentativas = EXCLUDED.tentativas,
+               simulado = EXCLUDED.simulado, flow_run_id = EXCLUDED.flow_run_id, lido_em = now()
+           WHERE EXCLUDED.situacao <> 'SEM_LEITURA' OR leituras.situacao = 'SEM_LEITURA'""",
+        (janela, leitura["prefixo"], leitura["situacao"], leitura["peers"], leitura["origens"], leitura["vizinhos"],
+         leitura["motivo"], leitura["tentativas"], leitura["simulado"], run_id),
     )
 
 
@@ -51,23 +54,42 @@ def atualizar_eventos(conexao, janela: datetime, leitura: dict) -> list[str]:
     return mudancas
 
 
-def gravar_resumo(conexao, data: str) -> list[tuple]:
-    """Calcula o resumo do dia a partir das leituras e eventos e grava (ou regrava) em resumo_diario."""
+def contar_eventos_abertos(conexao) -> int:
+    return conexao.execute("SELECT count(*) FROM eventos WHERE status = 'ABERTO'").fetchone()[0]
+
+
+def gravar_resumo(conexao, inicio: datetime, fim: datetime) -> list[tuple]:
+    """Calcula o resumo do período a partir das leituras e eventos e grava (ou regrava) em resumo_24h."""
     return conexao.execute(
-        """INSERT INTO resumo_diario (data, prefixo, leituras, leituras_visiveis, disponibilidade,
-                                      leituras_rota_suspeita, eventos_abertos)
-           SELECT %(data)s::date, l.prefixo, count(*), count(*) FILTER (WHERE l.visivel),
-                  round(100.0 * count(*) FILTER (WHERE l.visivel) / count(*), 2),
-                  count(*) FILTER (WHERE l.rota_suspeita),
+        """INSERT INTO resumo_24h (periodo_fim, prefixo, periodo_inicio, leituras, sem_leitura, disponibilidade,
+                                   leituras_rota_suspeita, eventos)
+           SELECT %(fim)s, l.prefixo, %(inicio)s,
+                  count(*) FILTER (WHERE l.situacao <> 'SEM_LEITURA'),
+                  count(*) FILTER (WHERE l.situacao = 'SEM_LEITURA'),
+                  round(100.0 * count(*) FILTER (WHERE l.situacao NOT IN ('SEM_LEITURA')
+                                                   AND l.situacao NOT LIKE '%%PERDA_VISIBILIDADE%%')
+                        / nullif(count(*) FILTER (WHERE l.situacao <> 'SEM_LEITURA'), 0), 2),
+                  count(*) FILTER (WHERE l.situacao LIKE '%%ROTA_SUSPEITA%%'),
                   (SELECT count(*) FROM eventos e
-                    WHERE e.prefixo = l.prefixo AND (e.inicio AT TIME ZONE 'America/Sao_Paulo')::date = %(data)s::date)
+                    WHERE e.prefixo = l.prefixo AND e.inicio >= %(inicio)s AND e.inicio < %(fim)s)
              FROM leituras l
-            WHERE (l.janela AT TIME ZONE 'America/Sao_Paulo')::date = %(data)s::date
+            WHERE l.janela >= %(inicio)s AND l.janela < %(fim)s
             GROUP BY l.prefixo
-           ON CONFLICT (data, prefixo) DO UPDATE SET
-               leituras = EXCLUDED.leituras, leituras_visiveis = EXCLUDED.leituras_visiveis,
-               disponibilidade = EXCLUDED.disponibilidade, leituras_rota_suspeita = EXCLUDED.leituras_rota_suspeita,
-               eventos_abertos = EXCLUDED.eventos_abertos, gerado_em = now()
-           RETURNING prefixo, leituras, disponibilidade, leituras_rota_suspeita, eventos_abertos""",
-        {"data": data},
+           ON CONFLICT (periodo_fim, prefixo) DO UPDATE SET
+               periodo_inicio = EXCLUDED.periodo_inicio, leituras = EXCLUDED.leituras,
+               sem_leitura = EXCLUDED.sem_leitura, disponibilidade = EXCLUDED.disponibilidade,
+               leituras_rota_suspeita = EXCLUDED.leituras_rota_suspeita, eventos = EXCLUDED.eventos,
+               gerado_em = now()
+           RETURNING prefixo, leituras, sem_leitura, disponibilidade, leituras_rota_suspeita, eventos""",
+        {"inicio": inicio, "fim": fim},
+    ).fetchall()
+
+
+def eventos_do_periodo(conexao, inicio: datetime, fim: datetime) -> list[tuple]:
+    """Eventos que começaram no período ou que ainda estavam abertos nele."""
+    return conexao.execute(
+        """SELECT prefixo, tipo, status, inicio, duracao, simulado FROM eventos
+            WHERE inicio < %(fim)s AND (fim IS NULL OR fim >= %(inicio)s)
+            ORDER BY inicio""",
+        {"inicio": inicio, "fim": fim},
     ).fetchall()

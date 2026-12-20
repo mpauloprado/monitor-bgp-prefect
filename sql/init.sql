@@ -3,18 +3,19 @@
 CREATE DATABASE monitor_bgp;
 \connect monitor_bgp
 
--- Uma leitura por prefixo a cada janela de 15 minutos. Reexecutar a mesma janela atualiza a linha.
+-- Uma leitura por prefixo a cada janela (padrão: 15 minutos). Reexecutar a mesma janela atualiza a linha.
 CREATE TABLE leituras (
-    janela        timestamptz NOT NULL,      -- início da janela de 15 minutos
-    prefixo       text        NOT NULL,
-    peers         int         NOT NULL,      -- peers do RIPE RIS que veem o prefixo
-    origens       text        NOT NULL,      -- ASNs de origem vistos, ex.: '268581, 53013'
-    visivel       boolean     NOT NULL,      -- false = perda de visibilidade
-    rota_suspeita boolean     NOT NULL,
-    motivo        text,
-    simulado      boolean     NOT NULL DEFAULT false,
-    flow_run_id   text        NOT NULL,
-    lido_em       timestamptz NOT NULL DEFAULT now(),
+    janela      timestamptz NOT NULL,      -- início da janela
+    prefixo     text        NOT NULL,
+    situacao    text        NOT NULL,      -- OK, PERDA_VISIBILIDADE, ROTA_SUSPEITA (ou as duas) ou SEM_LEITURA
+    peers       int,                       -- peers do RIPE RIS que veem o prefixo (vazio se SEM_LEITURA)
+    origens     text,                      -- origens vistas e quantos peers, ex.: '22381 (352)'
+    vizinhos    text,                      -- vizinhos da origem e quantos peers, ex.: '28329 (125), 37468 (90)'
+    motivo      text,
+    tentativas  int         NOT NULL,      -- consultas à API (1 = deu certo de primeira; 4 = esgotou o retry)
+    simulado    boolean     NOT NULL DEFAULT false,
+    flow_run_id text        NOT NULL,
+    lido_em     timestamptz NOT NULL DEFAULT now(),
     PRIMARY KEY (janela, prefixo)
 );
 
@@ -34,15 +35,16 @@ CREATE TABLE eventos (
 -- No máximo um evento aberto por prefixo e tipo.
 CREATE UNIQUE INDEX eventos_um_aberto ON eventos (prefixo, tipo) WHERE status = 'ABERTO';
 
--- Resumo de cada dia (horário de Brasília), gerado pelo flow resumo-diario.
-CREATE TABLE resumo_diario (
-    data                   date          NOT NULL,
+-- Resumo das 24 horas antes de periodo_fim, gerado pelo flow resumo-diario.
+CREATE TABLE resumo_24h (
+    periodo_fim            timestamptz   NOT NULL,
     prefixo                text          NOT NULL,
-    leituras               int           NOT NULL,
-    leituras_visiveis      int           NOT NULL,
-    disponibilidade        numeric(5, 2) NOT NULL,   -- % das leituras com o prefixo visível
+    periodo_inicio         timestamptz   NOT NULL,
+    leituras               int           NOT NULL,   -- leituras com resposta da API
+    sem_leitura            int           NOT NULL,   -- janelas em que a API falhou
+    disponibilidade        numeric(5, 2),            -- % das leituras com o prefixo visível
     leituras_rota_suspeita int           NOT NULL,
-    eventos_abertos        int           NOT NULL,   -- eventos que começaram no dia
+    eventos                int           NOT NULL,   -- eventos que começaram no período
     gerado_em              timestamptz   NOT NULL DEFAULT now(),
-    PRIMARY KEY (data, prefixo)
+    PRIMARY KEY (periodo_fim, prefixo)
 );
