@@ -14,17 +14,19 @@ if __name__ == "__main__":
     codigo = str(Path(__file__).parent)          # /opt/monitor-bgp, dentro da imagem
     intervalo = carregar_config()["intervalo_minutos"]
 
+    # O cron="..." direto no .deploy() usa UTC. Com Cron(..., timezone=...) o agendamento fica no horário de
+    # Brasília. O slug é o nome do agendamento que a interface mostra no deployment, já com o timezone.
     flow.from_source(source=codigo, entrypoint="flows/verificar.py:verificar_prefixos").deploy(
         name="agendado",
         work_pool_name="monitor-bgp",
-        cron=f"*/{intervalo} * * * *",           # a cada 15 minutos, com o valor padrão do prefixos.yaml
+        schedules=[Cron(f"*/{intervalo} * * * *", timezone="America/Sao_Paulo",
+                        slug=f"a cada {intervalo} min (America/Sao_Paulo)")],
         tags=["bgp"],
     )
     flow.from_source(source=codigo, entrypoint="flows/resumo.py:resumo_diario").deploy(
         name="diario",
         work_pool_name="monitor-bgp",
-        # O cron="..." sozinho usa UTC. Para 07:00 no horário de Brasília, o Cron precisa do timezone.
-        schedules=[Cron("0 7 * * *", timezone="America/Sao_Paulo")],
+        schedules=[Cron("0 7 * * *", timezone="America/Sao_Paulo", slug="todo dia às 07:00 (America/Sao_Paulo)")],
         tags=["bgp"],
     )
 

@@ -71,28 +71,16 @@ prefixos, os vizinhos com quem ele tem contrato e o mínimo de peers de cada pre
 | A origem (último AS do AS-path) precisa ser o AS da rede | `ROTA_SUSPEITA` |
 | O AS logo antes da origem precisa estar na lista de vizinhos permitidos | `ROTA_SUSPEITA` |
 
-O evento abre já na primeira leitura com problema. Enquanto o problema continua, as leituras seguintes não abrem um
-evento novo: o mesmo evento fica `ABERTO` até o prefixo voltar ao normal, e então passa para `RESOLVIDO`, com início,
-fim e duração. Cada run mostra a situação atual de todos os prefixos, com ou sem evento novo.
+Com a rede normal, as runs só registram as leituras e nenhum evento é aberto. Quando alguma regra falha, o evento
+abre na mesma run em que o problema apareceu, sem esperar confirmação de leituras seguintes. Enquanto o problema
+continua, as próximas runs não abrem outro evento: o mesmo evento fica `ABERTO` até o prefixo voltar ao normal e
+então passa para `RESOLVIDO`, com início, fim e duração. Cada run mostra a situação atual de todos os prefixos, com ou
+sem evento novo. Para ver um evento sem esperar um problema real, use as simulações descritas em
+[Testar incidentes, retry e idempotência](#testar-incidentes-retry-e-idempotência).
 
 ## Arquitetura
 
-```mermaid
-flowchart LR
-    subgraph compose[docker compose]
-        PG[(postgres<br/>bancos prefect e monitor_bgp)]
-        SRV[prefect-server<br/>API, interface e agendamento]
-        DEP[deploy<br/>roda uma vez]
-        WRK[worker<br/>executa os flows]
-    end
-    RIS[(RIPEstat<br/>Looking Glass do RIS)]
-    DEP -->|registra deployments e Variables| SRV
-    SRV -->|runs agendadas| WRK
-    WRK -->|consulta os 7 prefixos| RIS
-    WRK -->|leituras, eventos e resumo| PG
-    WRK -->|situação dos prefixos| SRV
-    SRV --- PG
-```
+![Arquitetura do monitor: prefect-server, deploy, worker e postgres no docker compose, consultando o RIPEstat](docs/arquitetura.svg)
 
 | Serviço | Papel |
 |---|---|
@@ -263,8 +251,8 @@ docker compose exec postgres psql -U monitor -d monitor_bgp -c "SELECT prefixo, 
 # última leitura de cada prefixo
 docker compose exec postgres psql -U monitor -d monitor_bgp -c "SELECT DISTINCT ON (prefixo) prefixo, janela, situacao, peers, tentativas, motivo FROM leituras ORDER BY prefixo, janela DESC"
 
-# leituras com problema ou sem leitura
-docker compose exec postgres psql -U monitor -d monitor_bgp -c "SELECT janela, prefixo, situacao, tentativas, simulado, motivo FROM leituras WHERE situacao <> 'OK' ORDER BY janela DESC LIMIT 20"
+# leituras com problema, com retry ou sem leitura (falha da API)
+docker compose exec postgres psql -U monitor -d monitor_bgp -c "SELECT janela, prefixo, situacao, tentativas, simulado, motivo FROM leituras WHERE situacao <> 'OK' OR tentativas > 1 ORDER BY janela DESC LIMIT 20"
 
 # resumos de 24 horas
 docker compose exec postgres psql -U monitor -d monitor_bgp -c "SELECT periodo_fim, prefixo, leituras, disponibilidade, leituras_rota_suspeita, sem_leitura, eventos FROM resumo_24h ORDER BY periodo_fim DESC, prefixo"
@@ -328,6 +316,7 @@ deploy.py              registra os deployments e cria as Variables
 sql/init.sql           cria o banco monitor_bgp e as tabelas
 Dockerfile             imagem do worker e do deploy
 docker-compose.yml     postgres, prefect-server, deploy e worker
+docs/arquitetura.svg   diagrama da arquitetura
 ```
 
 ## Problemas comuns
