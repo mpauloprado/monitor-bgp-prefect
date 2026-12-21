@@ -14,7 +14,7 @@ Trabalho final da disciplina Orquestração de Workflows, da pós-graduação em
 A internet é formada por milhares de redes independentes: operadoras, provedores, empresas, universidades. Cada uma
 é um **AS** (*Autonomous System*, sistema autônomo), identificado por um número, o ASN. Essas redes trocam rotas
 pelo **BGP** (*Border Gateway Protocol*): cada AS anuncia para os vizinhos quais blocos de IP ele atende (os
-**prefixos**, como `131.108.184.0/22`), e o anúncio vai sendo repassado de rede em rede. É assim que o resto da
+**prefixos**, como `189.39.220.0/22`), e o anúncio vai sendo repassado de rede em rede. É assim que o resto da
 internet aprende o caminho até um endereço.
 
 Cada rota carrega o **AS-path**, a lista de ASes por onde o anúncio passou. Em `3356 37468 22381`, o último AS
@@ -57,8 +57,8 @@ Todo dia às 07:00 sai também um resumo das últimas 24 horas, como complemento
 
 ## O que é verificado
 
-A rede de exemplo é o bloco `131.108.184.0/22` do AS22381 (dados públicos), anunciado na internet como /22, dois /23
-e quatro /24. O monitor vigia o que a rede anuncia: cada prefixo anunciado entra na lista com um mínimo de peers.
+A rede de exemplo é o bloco `189.39.220.0/22` do AS22381 (dados públicos), anunciado na internet como /22 e como
+quatro /24. O monitor vigia o que a rede anuncia: cada prefixo anunciado entra na lista com um mínimo de peers.
 Os anúncios mudam com o tempo, então a lista fica num arquivo de configuração.
 
 O arquivo [config/prefixos.yaml](config/prefixos.yaml) guarda as regras de negócio da rede: o ASN dono dos
@@ -186,20 +186,20 @@ ignorada.
 Exemplo 1, o bloco inteiro deixando de ser visto:
 
 ```bash
-docker compose exec worker prefect variable set simular_incidente '{"prefixo": "131.108.184.0/22", "tipo": "perda_visibilidade"}' --overwrite
+docker compose exec worker prefect variable set simular_incidente '{"prefixo": "189.39.220.0/22", "tipo": "perda_visibilidade"}' --overwrite
 docker compose exec worker prefect deployment run verificar-prefixos/agendado
 ```
 
-O log mostra `ABERTO PERDA_VISIBILIDADE em 131.108.184.0/22: visto por 1 peers, mínimo 200`.
+O log mostra `ABERTO PERDA_VISIBILIDADE em 189.39.220.0/22: visto por 1 peers, mínimo 200`.
 
 Exemplo 2, origem forjada num /24:
 
 ```bash
-docker compose exec worker prefect variable set simular_incidente '{"prefixo": "131.108.185.0/24", "tipo": "vizinho"}' --overwrite
+docker compose exec worker prefect variable set simular_incidente '{"prefixo": "189.39.221.0/24", "tipo": "vizinho"}' --overwrite
 docker compose exec worker prefect deployment run verificar-prefixos/agendado
 ```
 
-O log mostra `ABERTO ROTA_SUSPEITA em 131.108.185.0/24: AS64500 antes da origem AS22381 não é vizinho permitido`.
+O log mostra `ABERTO ROTA_SUSPEITA em 189.39.221.0/24: AS64500 antes da origem AS22381 não é vizinho permitido`.
 
 Para encerrar a simulação:
 
@@ -224,7 +224,7 @@ Se a API falhar de verdade em todas as tentativas, a leitura fica com situação
 Failed, mas nenhum evento é aberto: falha da API não é problema na rede.
 
 **Idempotência.** Rode dois Quick runs seguidos, na mesma janela de 15 minutos. A consulta abaixo continua
-mostrando 7 leituras para a janela, e nenhum evento é aberto de novo:
+mostrando 5 leituras para a janela, e nenhum evento é aberto de novo:
 
 ```bash
 docker compose exec postgres psql -U monitor -d monitor_bgp -c "SELECT janela, count(*) FROM leituras GROUP BY 1 ORDER BY 1 DESC LIMIT 3"
@@ -260,8 +260,8 @@ Sem o `-c "..."`, o `psql` abre em modo interativo; para sair, digite `\q`.
 ## Decisões técnicas
 
 **Looking Glass, um prefixo por consulta.** O Looking Glass do RIPEstat responde com menos de um minuto de atraso,
-mas só pelo prefixo exato. Consultar o /22 não traz os /23 e /24. Outra consulta da API lista os mais específicos, mas
-com horas de atraso. Por isso o pipeline consulta cada um dos 7 prefixos anunciados.
+mas só pelo prefixo exato. Consultar o /22 não traz os /24. Outra consulta da API lista os mais específicos, mas
+com horas de atraso. Por isso o pipeline consulta cada um dos 5 prefixos anunciados.
 
 **Só o que é anunciado.** A lista de prefixos é a mesma que a rede anuncia e cadastra no RPKI: um ROA para cada
 prefixo anunciado, sem `maxLength` folgado, como recomenda a RFC 9319. Prefixo que não é anunciado não entra, porque
@@ -269,7 +269,7 @@ não tem visibilidade para medir. Se alguém anunciar um pedaço do bloco que a 
 torna esse anúncio inválido nos roteadores que validam RPKI.
 
 **Intervalo: 15 minutos por padrão, 1 minuto no mínimo.** Em monitoramento, quanto antes o alerta sair, melhor. Os 15
-minutos são para rodar a demonstração sem nenhum cadastro: são 7 consultas por janela, 672 por dia. O RIPEstat não tem
+minutos são para rodar a demonstração sem nenhum cadastro: são 5 consultas por janela, 480 por dia. O RIPEstat não tem
 limite de consultas, mas pede que quem passa de 1.000 por dia com frequência registre o identificador da aplicação
 (`sourceapp`, já enviado em toda consulta). Com o registro, o intervalo pode cair para 1 minuto, o mínimo do
 agendamento por cron, trocando só o `intervalo_minutos` no `config/prefixos.yaml`. Como o Looking Glass tem menos de
@@ -292,7 +292,7 @@ leitura é gravada como `SEM_LEITURA`, a run termina em Failed e nenhum evento �
 falso alerta de perda de visibilidade. O resumo mostra as janelas sem leitura separadas da disponibilidade.
 
 **Mínimo de peers por prefixo.** Cada prefixo tem o seu mínimo, porque numa rede real um /24 pode ser visto por bem
-menos redes que o bloco maior. No exemplo, os 7 prefixos são vistos por cerca de 340 a 350 peers, e o mínimo é 200.
+menos redes que o bloco maior. No exemplo, os 5 prefixos são vistos por cerca de 345 peers, e o mínimo é 200.
 
 **Vizinho da origem.** Pega a origem forjada sem consulta extra, porque o AS-path já vem na resposta. A lista de
 vizinhos vem dos contratos da rede com as operadoras. Um vizinho novo e legítimo gera alerta até alguém atualizar a

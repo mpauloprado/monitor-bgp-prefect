@@ -4,8 +4,8 @@
 # peering) e cada prefixo anunciado. Quando os anúncios mudarem, atualize o arquivo e rode
 # "docker compose up -d --build" (o arquivo vai dentro da imagem).
 #
-# Exemplo com dados públicos do AS22381 (dezembro de 2026): o bloco 131.108.184.0/22, anunciado como /22,
-# dois /23 e quatro /24. Os vizinhos são os que aparecem nos caminhos reais.
+# Exemplo com dados públicos do AS22381 (dezembro de 2026): o bloco 189.39.220.0/22, anunciado como /22
+# e como quatro /24. Os vizinhos são os que aparecem nos caminhos reais.
 
 # De quanto em quanto tempo verificar, em minutos. Precisa dividir 60 (1, 5, 10, 15, 30...).
 intervalo_minutos: 15
@@ -16,19 +16,15 @@ asn: 22381
 # Vizinhos permitidos: o AS que pode aparecer logo antes da origem no AS-path.
 vizinhos_permitidos: [37468, 28329, 3356, 12956, 6762, 262589, 52925, 22356, 262427, 264479]
 
-# min_peers: abaixo disso é perda de visibilidade. Hoje cada prefixo é visto por cerca de 340 a 350 peers do RIS.
+# min_peers: abaixo disso é perda de visibilidade. Hoje cada prefixo é visto por cerca de 345 peers do RIS.
 prefixos:
-  - prefixo: 131.108.184.0/22
+  - prefixo: 189.39.220.0/22
     min_peers: 200
-  - prefixo: 131.108.184.0/23
+  - prefixo: 189.39.220.0/24
     min_peers: 200
-  - prefixo: 131.108.186.0/23
+  - prefixo: 189.39.221.0/24
     min_peers: 200
-  - prefixo: 131.108.184.0/24
+  - prefixo: 189.39.222.0/24
     min_peers: 200
-  - prefixo: 131.108.185.0/24
-    min_peers: 200
-  - prefixo: 131.108.186.0/24
-    min_peers: 200
-  - prefixo: 131.108.187.0/24
+  - prefixo: 189.39.223.0/24
     min_peers: 200

@@ -98,7 +98,7 @@ def verificar_prefixos():
     prefixos = cfg["prefixos"]
     print(f"Janela {janela.astimezone(BRASILIA):%d/%m/%Y %H:%M} (Brasília): {len(prefixos)} prefixos")
 
-    # .map() cria uma task run por prefixo, executadas ao mesmo tempo (7 consultas; o RIPEstat aceita até 8).
+    # .map() cria uma task run por prefixo, executadas ao mesmo tempo (5 consultas; o RIPEstat aceita até 8).
     futuros = consultar.map([p["prefixo"] for p in prefixos])
 
     leituras = []

@@ -52,7 +52,7 @@
   <path d="M545,430 H810 L795,540 H530 z" fill="#e6f4ea" stroke="#2e8b57" stroke-width="2" filter="url(#sombra)"/>
   <text x="670" y="462" text-anchor="middle" font-size="15" font-weight="700" fill="#1a202c">config/prefixos.yaml</text>
   <text x="670" y="488" text-anchor="middle" font-size="13" fill="#2d3748">regras da rede: ASN 22381,</text>
-  <text x="670" y="508" text-anchor="middle" font-size="13" fill="#2d3748">vizinhos permitidos, 7 prefixos</text>
+  <text x="670" y="508" text-anchor="middle" font-size="13" fill="#2d3748">vizinhos permitidos, 5 prefixos</text>
   <text x="670" y="528" text-anchor="middle" font-size="13" fill="#2d3748">e mínimo de peers</text>
 
   <!-- Linha 3: postgres -->
@@ -100,7 +100,7 @@
   <g font-size="12.5" fill="#2d3748">
     <text x="242" y="116">interface web (:4200)</text>
     <text x="242" y="132" fill="#718096">runs, eventos e Artifacts</text>
-    <text x="682" y="116" font-weight="700">3. consulta os 7 prefixos</text>
+    <text x="682" y="116" font-weight="700">3. consulta os 5 prefixos</text>
     <text x="682" y="132" fill="#718096">HTTPS, com retry</text>
     <text x="450" y="242" text-anchor="middle" font-weight="700">2. dispara as runs</text>
     <text x="450" y="292" text-anchor="middle" font-weight="700">5. logs e Artifacts</text>
